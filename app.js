@@ -458,6 +458,7 @@ function escapeAttr(s) {
    明细页
    ========================================================= */
 let viewMonth = thisYM();
+let appDay = todayStr();
 let listFilter = 'all';
 
 function recordsOfMonth(ym) {
@@ -471,6 +472,7 @@ function sumBy(records, type) {
 }
 
 function setMonth(delta) {
+  syncCalendarContext();
   const [y, m] = viewMonth.split('-').map(Number);
   const d = new Date(y, m - 1 + delta, 1);
   viewMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
@@ -478,6 +480,37 @@ function setMonth(delta) {
   else if (currentView === 'chart') renderChart();
 }
 $$('[data-month]').forEach(b => b.addEventListener('click', () => setMonth(Number(b.dataset.month))));
+
+/**
+ * 处理 App 跨天/跨月一直开着的情况。
+ * 只让原本跟随“今天/本月”的日期向前走，用户主动选的历史日期和月份保持不变。
+ */
+function syncCalendarContext() {
+  const nowDay = todayStr();
+  if (nowDay === appDay) return false;
+
+  const oldMonth = ymOf(appDay);
+  const nowMonth = ymOf(nowDay);
+  const addDateWasToday = add.date === appDay;
+
+  appDay = nowDay;
+  if (addDateWasToday) add.date = nowDay;
+  if (nowMonth !== oldMonth && viewMonth === oldMonth) viewMonth = nowMonth;
+  return true;
+}
+
+function refreshAfterCalendarChange() {
+  if (!syncCalendarContext()) return;
+  if (currentView === 'add') renderAddMeta();
+  refreshCurrentView();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') refreshAfterCalendarChange();
+});
+window.addEventListener('pageshow', refreshAfterCalendarChange);
+window.addEventListener('focus', refreshAfterCalendarChange);
+setInterval(refreshAfterCalendarChange, 60 * 1000);
 
 /** 明细页顶部那条「固定成本」折叠。默认收起，状态记在 state.ui 里。 */
 function fixedFoldHTML(ym) {
@@ -935,13 +968,13 @@ function renderWealth() {
 
   out.push(`
     <div class="hero">
-      <div class="h-k">本月支出</div>
+      <div class="h-k">${ymLabel(ym)}已支出</div>
       <div class="h-v">¥${fmtMoney(flow + fm.total)}</div>
-      <div class="h-sub">本月固定 ¥${fmtMoney(fm.total)} · 已合并日常流水</div>
+      <div class="h-sub"><b>日常流水 ¥${fmtMoney(flow)}</b><span>＋</span><b>固定支出 ¥${fmtMoney(fm.total)}</b></div>
       <div class="hero-grid is-three">
-        <div><div class="k">本月流水</div><div class="v">¥${fmtShort(flow)}</div></div>
         <div><div class="k">每年固定</div><div class="v">¥${fmtShort(fixedOfYear(year))}</div></div>
         <div><div class="k">负债总额</div><div class="v">¥${fmtShort(s.balance)}</div></div>
+        <div><div class="k">固定项目</div><div class="v">${state.fees.length + state.loans.length} 项</div></div>
       </div>
     </div>`);
 
@@ -1434,8 +1467,9 @@ function renderChips() {
   // 负债：欠款总额
   const w = $('#chipWealth');
   if (w) {
-    const total = loansSummary().balance;
-    w.textContent = total > 0 ? `欠款 ¥${fmtShort(total)}` : '欠款 —';
+    const ym = thisYM();
+    const monthSpend = sumBy(recordsOfMonth(ym), 'expense') + fixedOfMonth(ym).total;
+    w.textContent = `${Number(ym.slice(5, 7))}月支出 ¥${fmtShort(monthSpend)}`;
   }
 
   // 我的：一共记了多少笔
