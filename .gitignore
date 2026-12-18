@@ -22,3 +22,18 @@ __pycache__/
 
 # 从旧账本导出的分析结果，含真实金额，不要提交
 out/
+
+# 本地股票交易截图，含个人账户与成交数据，不要提交
+11/
+
+# 投资账本导入文件，含真实财务数据，绝不提交
+投资账本-导入-*.json
+投资账本-备份-*.json
+
+# 投资账本相关文件已迁移至私有库 whoami001/invest，公开记账库绝不提交
+portfolio-data.js
+stocks.html
+cashflow.html
+xirr.html
+投资账本-导入-*.json
+投资账本-备份-*.json
